@@ -1,4 +1,4 @@
-use std::{ffi::CStr, os::raw::c_void, path::PathBuf};
+use std::{ffi::OsStr, os::raw::c_void, os::unix::ffi::OsStrExt, path::PathBuf};
 
 #[inline]
 pub(crate) fn get_dylib_path() -> Option<PathBuf> {
@@ -15,14 +15,8 @@ pub(crate) fn get_dylib_path() -> Option<PathBuf> {
             &mut dl_info as *mut libc::Dl_info,
         ) != 0
     } {
-        if dl_info.dli_fname.is_null() {
-            None
-        } else {
-            match unsafe { CStr::from_ptr(dl_info.dli_fname) }.to_str() {
-                Ok(path) => Some(PathBuf::from(path)),
-                Err(_) => None,
-            }
-        }
+        unsafe { crate::cstr_nonempty_bytes(dl_info.dli_fname) }
+            .map(|bytes| PathBuf::from(OsStr::from_bytes(bytes)))
     } else {
         None
     }
